@@ -33,5 +33,12 @@ android/capacitor-cordova-android-plugins/src/main/libs/
 *.apk
 *.aab
 
-# 签名密钥（绝不上传）
+# 签名密钥与签名配置（绝不上传）
 *.keystore
+*.jks
+android/keystore.properties
+android/app/*.keystore
+android/app/*.jks
+
+# 本地临时文件
+.temp/

@@ -1,176 +1,132 @@
-import { useMemo, useState } from 'react';
-import { useStore } from '../store';
-import { LANGUAGES, CITIES } from '../data/cities';
+import { useMemo } from 'react';
+import { CITIES, LANGUAGES } from '../data/cities';
 import { SCENARIOS } from '../data/scenarios';
-import type { Scenario } from '../types';
-import ProgressRing from '../components/ProgressRing';
+import { useStore } from '../store';
+import { clampPercent } from '../utils/progress';
 
 interface Props {
-  onOpenScene: (scene: Scenario) => void;
-  onOpenReview: () => void;
+  onStart: (sceneId: string) => void;
+  onReview: () => void;
 }
 
-export default function Home({ onOpenScene, onOpenReview }: Props) {
-  const app = useStore((s) => s.app);
-  const setLang = useStore((s) => s.setLang);
-  const [showAll, setShowAll] = useState(false);
-
-  const scenes = useMemo(() => SCENARIOS.filter((s) => s.langId === app.lang), [app.lang]);
-  const done = useMemo(
-    () => scenes.filter((s) => app.passport.scenesCompleted.includes(s.id)),
-    [scenes, app.passport.scenesCompleted]
-  );
-  const langInfo = LANGUAGES.find((l) => l.id === app.lang)!;
-  const cityInfo = CITIES.find((c) => c.langId === app.lang)!;
-  const wordPct = Math.min(100, Math.round((app.passport.wordsMastered.length / 150) * 100));
-  const spiritPct = Math.min(100, Math.round((app.passport.spiritsCollected.length / langInfo.spiritTotal) * 100));
+export default function Home({ onStart, onReview }: Props) {
+  const app = useStore((state) => state.app);
+  const setLang = useStore((state) => state.setLang);
+  const { passport } = app;
+  const langInfo = LANGUAGES.find((item) => item.id === app.lang) ?? LANGUAGES[0];
+  const city = CITIES.find((item) => item.langId === app.lang) ?? CITIES[0];
+  const scenes = SCENARIOS.filter((scene) => scene.langId === app.lang);
+  const langWords = useMemo(() => {
+    const seen = new Set<string>();
+    return SCENARIOS
+      .filter((scene) => scene.langId === app.lang)
+      .flatMap((scene) => scene.words)
+      .filter((word) => seen.has(word.id) ? false : (seen.add(word.id), true));
+  }, [app.lang]);
+  const learnedIds = new Set(passport.wordsMastered);
+  const learnedInLang = langWords.filter((word) => learnedIds.has(word.id)).length;
+  const completedInLang = scenes.filter((scene) => passport.scenesCompleted.includes(scene.id)).length;
+  const dueCount = langWords.filter((word) => {
+    const dueDate = app.wordProgress[word.id]?.dueDate;
+    return dueDate && new Date(dueDate).getTime() <= Date.now();
+  }).length;
+  const drafts = Object.entries(app.lessonDrafts)
+    .filter(([id]) => scenes.some((scene) => scene.id === id))
+    .sort((a, b) => b[1].updatedAt.localeCompare(a[1].updatedAt));
+  const resumeScene = drafts.length > 0 ? scenes.find((scene) => scene.id === drafts[0][0]) : undefined;
+  const nextScene = scenes.find((scene) => !passport.scenesCompleted.includes(scene.id)) ?? scenes[0];
+  const primaryScene = resumeScene ?? nextScene;
+  const sceneProgress = clampPercent(completedInLang, scenes.length);
 
   return (
-    <div className="paper-texture min-h-screen px-5 pb-32 pt-8">
-      {/* 顶部 */}
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-xs text-ink/45">你好，{app.name}</p>
-          <h1 className="mt-0.5 text-2xl font-bold text-ink">我的学习护照</h1>
-        </div>
-        <span className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-ink/60 shadow-card">
-          🔥 活跃 {app.passport.activeDays} 天
-        </span>
-      </div>
-
-      {/* 护照封面 */}
-      <div className="mt-5 rounded-3xl bg-gradient-to-br from-[#FF8C42] via-[#FFA45C] to-[#FF6B6B] p-5 text-white shadow-float">
-        <div className="flex items-start justify-between">
+    <div className="pb-28">
+      <header className="bg-gradient-to-br from-primary to-coral px-5 pb-7 pt-6 text-white safe-top">
+        <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-white/80">Learning Passport</p>
-            <h2 className="mt-1 text-xl font-bold tracking-wide">正在学习 {langInfo.name}</h2>
-            <div className="mt-1.5 flex items-center gap-2 text-xs">
-              <span className="rounded-lg bg-white/20 px-2 py-0.5">{cityInfo.emoji} {cityInfo.name}</span>
-              <span className="opacity-85">第 {app.passport.activeDays} 天</span>
-            </div>
+            <p className="text-sm text-white/80">你好，{app.name}</p>
+            <h1 className="mt-1 text-2xl font-bold">今天想去哪儿？</h1>
           </div>
-          <div className="text-5xl opacity-50">{cityInfo.landmark}</div>
+          <div className="rounded-2xl bg-white/15 px-4 py-2 text-center backdrop-blur">
+            <div className="font-display text-2xl font-bold">{passport.activeDays}</div>
+            <div className="text-xs text-white/80">活跃天数</div>
+          </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          <Metric label="掌握词汇" value={app.passport.wordsMastered.length} target="150" />
-          <Metric label="应对场景" value={app.passport.scenesCompleted.length} target="30" />
-          <Metric label="文化精灵" value={app.passport.spiritsCollected.length} target={langInfo.spiritTotal} />
-        </div>
-
-        {/* 语言切换 */}
-        <div className="mt-4 flex gap-2">
-          {LANGUAGES.map((l) => (
-            <button
-              key={l.id}
-              onClick={() => setLang(l.id)}
-              className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-all active:scale-95 ${
-                app.lang === l.id ? 'bg-white text-primary shadow' : 'bg-white/20 text-white/90'
-              }`}
-            >
-              {l.flag} {l.name}
+        <div className="mt-5 flex gap-2" role="group" aria-label="选择学习语言">
+          {LANGUAGES.map((language) => (
+            <button key={language.id} type="button" aria-pressed={app.lang === language.id} onClick={() => setLang(language.id)} className={`min-h-11 flex-1 rounded-2xl px-3 py-2.5 text-sm font-semibold ${app.lang === language.id ? 'bg-white text-primary-dark shadow-card' : 'bg-white/15 text-white'}`}>
+              <span aria-hidden="true" className="mr-1">{language.flag}</span>{language.name}
             </button>
           ))}
         </div>
-      </div>
+      </header>
 
-      {/* 场景卡片 */}
-      <div className="mt-6">
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-bold text-ink">
-            {showAll ? '全部场景' : '今日推荐场景'}
-            <span className="ml-1.5 text-xs font-normal text-ink/40">{done.length}/{scenes.length} 已完成</span>
-          </h3>
-          <button onClick={() => setShowAll((v) => !v)} className="text-xs font-semibold text-skyblue">
-            {showAll ? '收起' : '全部场景 →'}
+      <section className="px-5 pt-5" aria-labelledby="continue-title">
+        <div className="rounded-3xl bg-white p-5 shadow-card">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold text-primary-dark">{resumeScene ? '继续上次进度' : '推荐下一课'}</p>
+              <h2 id="continue-title" className="mt-1 text-lg font-bold text-ink">{primaryScene.emoji} {primaryScene.title}</h2>
+              <p className="mt-1 text-xs text-ink/70">{city.name} · 约 {primaryScene.minutes} 分钟 · {primaryScene.words.length} 个词汇</p>
+            </div>
+            <span className="text-4xl" aria-hidden="true">{city.landmark}</span>
+          </div>
+          <button type="button" onClick={() => onStart(primaryScene.id)} className="mt-4 min-h-12 w-full rounded-2xl bg-primary py-3 text-sm font-bold text-white shadow-float active:scale-[0.98]">
+            {resumeScene ? '继续学习' : completedInLang === scenes.length ? '再练一次' : '开始这一课'}
           </button>
         </div>
+      </section>
 
-        <div className="mt-3 flex gap-3 overflow-x-auto pb-2 no-scrollbar">
-          {scenes.map((s) => {
-            const isDone = app.passport.scenesCompleted.includes(s.id);
+      <section className="grid grid-cols-2 gap-3 px-5 pt-4" aria-label="学习统计">
+        <StatCard label="场景进度" value={`${completedInLang}/${scenes.length}`} detail={`${sceneProgress}% 已完成`} />
+        <StatCard label="已学词汇" value={`${learnedInLang}/${langWords.length}`} detail="当前语言" />
+        <StatCard label="文化精灵" value={`${passport.spiritsCollected.filter((id) => id.startsWith(`${app.lang}-`)).length}/${langInfo.spiritTotal}`} detail="完成课程后解锁" />
+        <StatCard label="旅行邮戳" value={`${passport.stamps.length}`} detail="不同场景首次完成" />
+      </section>
+
+      <section className="px-5 pt-4">
+        <button type="button" onClick={onReview} className="flex min-h-20 w-full items-center justify-between gap-4 rounded-3xl bg-skyblue-soft p-5 text-left shadow-card">
+          <div>
+            <h2 className="font-bold text-ink">快速复习</h2>
+            <p className="mt-1 text-xs text-ink/70">{learnedInLang === 0 ? '完成一课后解锁已学词汇复习' : dueCount > 0 ? `${dueCount} 个词已到期，优先复习` : '暂无到期词，也可主动巩固'}</p>
+          </div>
+          <span className="rounded-full bg-skyblue px-3 py-2 text-xs font-bold text-white">3 题</span>
+        </button>
+      </section>
+
+      <section className="px-5 pt-6" aria-labelledby="scene-list-title">
+        <div className="mb-3 flex items-end justify-between">
+          <h2 id="scene-list-title" className="text-base font-bold text-ink">{city.emoji} {city.name}场景</h2>
+          <span className="text-xs text-ink/60">{scenes.length} 个可学习场景</span>
+        </div>
+        <div className="space-y-3">
+          {scenes.map((scene) => {
+            const completed = passport.scenesCompleted.includes(scene.id);
+            const hasDraft = Boolean(app.lessonDrafts[scene.id]);
             return (
-              <button
-                key={s.id}
-                onClick={() => onOpenScene(s)}
-                className="min-w-[180px] shrink-0 rounded-3xl bg-white p-4 text-left shadow-card transition-all active:scale-[0.97]"
-              >
-                <div className="flex items-start justify-between">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary-soft text-2xl">{s.emoji}</span>
-                  {isDone ? (
-                    <span className="text-sm">✅</span>
-                  ) : (
-                    <span className="rounded-full bg-skyblue-soft px-2 py-0.5 text-[10px] font-semibold text-skyblue">{s.minutes}分钟</span>
-                  )}
-                </div>
-                <p className="mt-2.5 text-[15px] font-semibold text-ink">{s.title}</p>
-                <p className="mt-0.5 truncate text-xs text-ink/50">{s.desc}</p>
+              <button key={scene.id} type="button" onClick={() => onStart(scene.id)} className="flex min-h-24 w-full items-center gap-4 rounded-3xl bg-white p-4 text-left shadow-card active:scale-[0.99]">
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-3xl" aria-hidden="true">{scene.emoji}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-bold text-ink">{scene.title}</span>
+                  <span className="mt-1 block text-xs leading-relaxed text-ink/70">{scene.desc}</span>
+                  <span className={`mt-1 block text-xs font-medium ${completed ? 'text-green-700' : hasDraft ? 'text-skyblue-dark' : 'text-primary-dark'}`}>{completed ? '已完成 · 可重复练习' : hasDraft ? '有未完成的进度' : `约 ${scene.minutes} 分钟`}</span>
+                </span>
+                <span className="text-xl text-ink/40" aria-hidden="true">›</span>
               </button>
             );
           })}
         </div>
-      </div>
-
-      {/* 快速复习入口 */}
-      <button
-        onClick={onOpenReview}
-        className="mt-4 flex w-full items-center justify-between rounded-3xl border-2 border-dashed border-skyblue/40 bg-white/70 px-5 py-4 transition-all active:scale-[0.98]"
-      >
-        <span className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-skyblue-soft text-xl">⚡</span>
-          <span className="text-left">
-            <span className="block text-sm font-semibold text-ink">5 分钟快速复习</span>
-            <span className="block text-xs text-ink/50">欢迎回来！为你准备了低压回忆测验</span>
-          </span>
-        </span>
-        <span className="text-lg text-skyblue">→</span>
-      </button>
-
-      {/* 进度双环 */}
-      <div className="mt-5 grid grid-cols-2 gap-3">
-        <div className="flex items-center gap-3 rounded-3xl bg-white p-4 shadow-card">
-          <ProgressRing value={wordPct} color="#4B7BFF" size={64} stroke={6} label={`${app.passport.wordsMastered.length}`} />
-          <div>
-            <p className="text-xs text-ink/50">词汇掌握</p>
-            <p className="text-sm font-bold text-ink">/150 生存词汇</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3 rounded-3xl bg-white p-4 shadow-card">
-          <ProgressRing value={spiritPct} color="#FF8C42" size={64} stroke={6} label={`${app.passport.spiritsCollected.length}`} />
-          <div>
-            <p className="text-xs text-ink/50">精灵收集</p>
-            <p className="text-sm font-bold text-ink">/{langInfo.spiritTotal} 只</p>
-          </div>
-        </div>
-      </div>
-
-      {/* 已解锁技能 */}
-      <div className="mt-5 rounded-3xl bg-white p-4 shadow-card">
-        <p className="text-sm font-semibold text-ink/50">已解锁技能</p>
-        {done.length === 0 ? (
-          <p className="mt-2 text-sm text-ink/45">完成第一个场景，解锁你的专属技能 🚀</p>
-        ) : (
-          <div className="mt-2 flex flex-wrap gap-2">
-            {done.map((s) => (
-              <span key={s.id} className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1.5 text-xs font-medium text-primary">
-                {s.emoji} {s.title} ✅
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
+      </section>
     </div>
   );
 }
 
-function Metric({ label, value, target }: { label: string; value: number; target: number | string }) {
+function StatCard({ label, value, detail }: { label: string; value: string; detail: string }) {
   return (
-    <div className="rounded-2xl bg-white/15 px-2 py-2.5 text-center backdrop-blur-sm">
-      <p className="font-display text-lg font-bold leading-none">
-        {value}
-        <span className="text-[10px] font-normal opacity-75">/{target}</span>
-      </p>
-      <p className="mt-1 text-[10px] opacity-85">{label}</p>
+    <div className="rounded-2xl bg-white p-4 shadow-card">
+      <p className="text-xs text-ink/70">{label}</p>
+      <p className="mt-1 font-display text-xl font-bold text-ink">{value}</p>
+      <p className="mt-1 text-xs text-ink/60">{detail}</p>
     </div>
   );
 }

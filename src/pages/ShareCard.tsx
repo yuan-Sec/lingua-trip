@@ -1,113 +1,158 @@
-import { useRef, useState } from 'react';
-import html2canvas from 'html2canvas';
+import { useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { Directory, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import type { ShareCardData } from '../types';
+import Modal from '../components/Modal';
 
-interface Props {
-  data: ShareCardData;
-  onClose: () => void;
+interface Props { data: ShareCardData; onClose: () => void }
+
+function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, radius: number) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, width, height, radius);
+  ctx.fill();
 }
 
-// 复古旅行明信片风格成果卡
-export default function ShareCard({ data, onClose }: Props) {
-  const cardRef = useRef<HTMLDivElement>(null);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-
-  async function save() {
-    if (!cardRef.current || saving) return;
-    setSaving(true);
-    try {
-      const canvas = await html2canvas(cardRef.current, {
-        scale: 2,
-        backgroundColor: '#F8F9FA',
-        useCORS: true,
-      });
-      const link = document.createElement('a');
-      link.download = `linguatrip-${data.langName}-${Date.now()}.png`;
-      link.href = canvas.toDataURL('image/png');
-      link.click();
-      setSaved(true);
-      setTimeout(() => setSaved(false), 2500);
-    } catch {
-      // 失败降级：直接提示
-    }
-    setSaving(false);
+function drawCard(data: ShareCardData): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = 900;
+  canvas.height = 1500;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+  const gradient = ctx.createLinearGradient(0, 0, 0, 1500);
+  gradient.addColorStop(0, '#FF8C42');
+  gradient.addColorStop(0.55, '#FF6B6B');
+  gradient.addColorStop(1, '#4A90E2');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 900, 1500);
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  for (let i = 0; i < 28; i += 1) {
+    ctx.beginPath();
+    ctx.arc((i * 137) % 900, (i * 263) % 1500, 8 + (i % 4) * 5, 0, Math.PI * 2);
+    ctx.fill();
   }
-
-  return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-ink/60 p-5 backdrop-blur-sm" onClick={onClose}>
-      <div className="w-full max-w-sm animate-pop" onClick={(e) => e.stopPropagation()}>
-        {/* 明信片卡片 */}
-        <div
-          ref={cardRef}
-          className="relative overflow-hidden rounded-3xl border-[6px] border-white bg-[#FFF8EC] shadow-pop"
-          style={{ aspectRatio: '3 / 4' }}
-        >
-          {/* 背景纹理 */}
-          <div className="absolute inset-0 opacity-60" style={{
-            background:
-              'radial-gradient(circle at 20% 15%, rgba(255,140,66,0.18), transparent 45%), radial-gradient(circle at 85% 80%, rgba(74,144,226,0.14), transparent 45%), repeating-linear-gradient(0deg, rgba(212,160,23,0.06) 0 1px, transparent 1px 4px)',
-          }} />
-
-          {/* 邮戳装饰 */}
-          <div className="stamp absolute right-5 top-5 h-16 w-16 rotate-12 text-[10px] font-bold leading-tight">
-            <span className="text-xl">✈️</span>
-            <br />LINGUATRIP
-          </div>
-
-          {/* 主内容 */}
-          <div className="relative flex h-full flex-col justify-between p-6">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-2xl">{data.sceneEmoji}</span>
-                <span className="font-display text-[10px] font-bold uppercase tracking-[0.2em] text-primary">
-                  LinguaTrip · Day {data.day}
-                </span>
-              </div>
-
-              <h2 className="mt-4 font-display text-2xl font-bold leading-snug text-ink">
-                我刚学会用{data.langName}点「{data.sceneTitle}」
-              </h2>
-
-              <div className="mt-4 space-y-2">
-                <Line emoji="🎯" label="发音准确度" value={`${data.accuracy}%`} />
-                <Line emoji="📖" label="掌握词汇" value={`+${data.wordsCount} 个`} />
-                <Line emoji="🦋" label="文化精灵" value={`+${data.spiritsCount} 只`} />
-              </div>
-            </div>
-
-            <div className="text-center">
-              <p className="font-display text-sm font-semibold text-primary">{data.quote}</p>
-              <p className="mt-1 text-[10px] tracking-widest text-ink/40">LINGUA TRIP · 语旅 · {data.time}</p>
-            </div>
-          </div>
-        </div>
-
-        {/* 操作按钮 */}
-        <div className="mt-4 space-y-2.5">
-          <button
-            onClick={save}
-            className="w-full rounded-2xl bg-primary py-3.5 text-sm font-bold text-white shadow-float active:scale-95"
-          >
-            {saving ? '生成中…' : saved ? '✅ 已保存到相册' : '💾 保存成果卡'}
-          </button>
-          <button onClick={onClose} className="w-full rounded-2xl bg-white/15 py-3 text-sm font-semibold text-white backdrop-blur active:scale-95">
-            关闭
-          </button>
-        </div>
-      </div>
-    </div>
-  );
+  ctx.fillStyle = '#FFFFFF';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 52px sans-serif';
+  ctx.fillText('语旅 LINGUA TRIP', 450, 120);
+  ctx.font = '28px sans-serif';
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.fillText('不是背单词，是体验世界', 450, 170);
+  ctx.fillStyle = '#FFFFFF';
+  roundedRect(ctx, 80, 240, 740, 980, 40);
+  ctx.fillStyle = '#FF8C42';
+  ctx.font = 'bold 36px sans-serif';
+  ctx.fillText(`${data.langName} · 学习成果`, 450, 320);
+  ctx.font = '150px sans-serif';
+  ctx.fillText(data.sceneEmoji, 450, 470);
+  ctx.fillStyle = '#2C3E50';
+  ctx.font = 'bold 52px sans-serif';
+  ctx.fillText(data.sceneTitle, 450, 580);
+  ctx.fillStyle = '#4A90E2';
+  ctx.font = 'bold 38px sans-serif';
+  ctx.fillText(`学习第 ${data.day} 天`, 450, 650);
+  const stats = [
+    { value: `${data.practiceCount}`, label: '跟读句数' },
+    { value: `${data.wordsCount}`, label: '已学词汇' },
+    { value: `${data.spiritsCount}`, label: '收集精灵' },
+  ];
+  stats.forEach((stat, index) => {
+    const x = 140 + index * 230;
+    ctx.fillStyle = '#FFF3E8';
+    roundedRect(ctx, x, 730, 200, 180, 24);
+    ctx.fillStyle = '#E07020';
+    ctx.font = 'bold 64px sans-serif';
+    ctx.fillText(stat.value, x + 100, 815);
+    ctx.fillStyle = '#2C3E50';
+    ctx.font = '26px sans-serif';
+    ctx.fillText(stat.label, x + 100, 870);
+  });
+  ctx.fillStyle = '#2C3E50';
+  ctx.font = 'italic bold 34px sans-serif';
+  ctx.fillText(`「${data.quote}」`, 450, 1000);
+  ctx.fillStyle = '#607080';
+  ctx.font = '28px sans-serif';
+  ctx.fillText(data.time, 450, 1080);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = 'bold 30px sans-serif';
+  ctx.fillText('把世界装进口袋', 450, 1320);
+  ctx.font = '24px sans-serif';
+  ctx.fillStyle = 'rgba(255,255,255,0.88)';
+  ctx.fillText('零基础旅行场景学习 · 无广告 · 数据留在本机', 450, 1370);
+  return canvas;
 }
 
-function Line({ emoji, label, value }: { emoji: string; label: string; value: string }) {
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+export default function ShareCard({ data, onClose }: Props) {
+  const [preview, setPreview] = useState('');
+  const [blob, setBlob] = useState<Blob | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
+  const native = Capacitor.isNativePlatform();
+
+  useEffect(() => {
+    let active = true;
+    const canvas = drawCard(data);
+    setPreview(canvas.toDataURL('image/png'));
+    canvas.toBlob((result) => { if (active) setBlob(result); }, 'image/png');
+    return () => { active = false; };
+  }, [data]);
+
+  const saveOrShare = async () => {
+    if (!blob || busy) return;
+    setBusy(true);
+    setError('');
+    setStatus('');
+    try {
+      if (native) {
+        const path = `share/lingua-trip-${Date.now()}.png`;
+        const written = await Filesystem.writeFile({
+          path,
+          data: await blobToBase64(blob),
+          directory: Directory.Cache,
+          recursive: true,
+        });
+        await Share.share({
+          title: '语旅学习成果',
+          text: `我完成了「${data.sceneTitle}」，跟读 ${data.practiceCount} 句。`,
+          files: [written.uri],
+          dialogTitle: '保存或分享成果卡',
+        });
+        setStatus('分享操作已结束。若需要留存，请在系统分享面板中选择保存到相册或文件。');
+      } else {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `lingua-trip-${data.sceneTitle}.png`;
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+        setStatus('图片已交给浏览器下载，请在浏览器下载列表中确认。');
+      }
+    } catch {
+      setError('保存或分享未完成，请重试；也可以直接截图保存上方成果卡。');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <div className="flex items-center justify-between rounded-2xl border border-[#E8DCC0] bg-white/70 px-4 py-2.5">
-      <span className="flex items-center gap-2 text-sm font-medium text-ink">
-        <span>{emoji}</span>
-        {label}
-      </span>
-      <span className="font-display text-base font-bold text-primary">{value}</span>
-    </div>
+    <Modal title="成果分享卡" onClose={onClose}>
+      {preview ? <img src={preview} alt={`${data.sceneTitle}学习成果卡，跟读${data.practiceCount}句，已学词汇${data.wordsCount}个`} className="mx-auto max-h-[58dvh] w-auto rounded-2xl shadow-card" /> : <div className="h-64 animate-pulse rounded-2xl bg-paper" />}
+      <button type="button" onClick={saveOrShare} disabled={!blob || busy} className="mt-4 min-h-12 w-full rounded-2xl bg-primary py-3.5 text-sm font-bold text-white shadow-float disabled:opacity-60">
+        {busy ? '正在处理图片…' : native ? '分享 / 保存成果卡' : '保存成果卡'}
+      </button>
+      <p className="mt-2 text-center text-xs leading-relaxed text-ink/60">{native ? '将打开系统分享面板，不会自动发送给任何人。' : '浏览器会下载 PNG 图片，不会自动上传。'}</p>
+      {status && <p role="status" className="mt-2 text-center text-xs text-green-700">{status}</p>}
+      {error && <p role="alert" className="mt-2 text-center text-xs text-coral-dark">{error}</p>}
+    </Modal>
   );
 }

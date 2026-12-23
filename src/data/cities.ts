@@ -8,7 +8,7 @@ export const LANGUAGES: Language[] = [
     flag: '🇯🇵',
     color: '#E04A4A',
     sceneTotal: 3,
-    spiritTotal: 46,
+    spiritTotal: 12,
     desc: '假名世界 · 便利店 · 居酒屋',
   },
   {
@@ -18,7 +18,7 @@ export const LANGUAGES: Language[] = [
     flag: '🇰🇷',
     color: '#4A90E2',
     sceneTotal: 3,
-    spiritTotal: 24,
+    spiritTotal: 12,
     desc: '韩文世界 · 咖啡店 · 炸鸡',
   },
   {
@@ -28,7 +28,7 @@ export const LANGUAGES: Language[] = [
     flag: '🇬🇧',
     color: '#6C5CE7',
     sceneTotal: 3,
-    spiritTotal: 26,
+    spiritTotal: 10,
     desc: '生存英语 · 机场 · 餐厅',
   },
 ];

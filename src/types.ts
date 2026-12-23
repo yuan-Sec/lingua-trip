@@ -19,35 +19,43 @@ export interface City {
   name: string;
   nameEn: string;
   emoji: string;
-  landmark: string; // 地标邮戳图案
+  landmark: string;
   desc: string;
 }
 
 export interface Vocab {
   id: string;
-  target: string; // 目标语言词
-  zh: string; // 中文
-  romaji: string; // 发音标注
+  target: string;
+  zh: string;
+  romaji: string;
   emoji: string;
 }
 
 export interface Pattern {
-  formula: string; // 句型模板
-  zh: string; // 句型解释
-  example: string; // 例句
+  formula: string;
+  zh: string;
+  example: string;
   exampleZh: string;
-  hint: string; // 记忆口诀
+  hint: string;
+}
+
+export interface DialogueChoice {
+  label: string;
+  emoji: string;
+  next: number;
+  target?: string;
+  romaji?: string;
 }
 
 export interface DialogueNode {
   id: number;
   speaker: 'ai' | 'user' | 'narrator';
-  target?: string; // 目标语言文本
+  target?: string;
   romaji?: string;
-  zh: string; // 显示文本（中文）
-  choices?: { label: string; emoji: string; next: number; target?: string; romaji?: string }[];
+  zh: string;
+  choices?: DialogueChoice[];
   next?: number;
-  final?: boolean; // 是否对话结束节点
+  final?: boolean;
 }
 
 export interface Scenario {
@@ -58,22 +66,22 @@ export interface Scenario {
   emoji: string;
   minutes: number;
   desc: string;
-  level: 1 | 2 | 3; // 难度
+  level: 1 | 2 | 3;
   words: Vocab[];
   pattern: Pattern;
   dialogue: DialogueNode[];
-  spiritIds: string[]; // 完成后解锁的精灵
-  rewardTitle: string; // 完成成就标题，如"我在东京买了第一瓶水"
+  spiritIds: string[];
+  rewardTitle: string;
 }
 
 export interface Spirit {
   id: string;
   langId: LangId;
-  char: string; // 字符
+  char: string;
   romaji: string;
-  name: string; // 精灵名
-  color: string; // 代表色
-  fact: string; // 文化冷知识
+  name: string;
+  color: string;
+  fact: string;
   kind: 'kana' | 'hangul' | 'alpha' | 'word';
 }
 
@@ -84,17 +92,31 @@ export interface Badge {
   desc: string;
 }
 
-// ===== 状态类型 =====
+export interface WordProgress {
+  correctCount: number;
+  incorrectCount: number;
+  level: number;
+  lastReviewed: string;
+  dueDate: string;
+}
+
+export interface LessonDraft {
+  nodeId: number;
+  visitedNodeIds: number[];
+  practicedNodeIds: number[];
+  updatedAt: string;
+}
 
 export interface PassportState {
-  scenesCompleted: string[]; // 已完成场景 id
-  stamps: string[]; // 邮戳（同场景，语义区分）
-  spiritsCollected: string[]; // 收集的精灵
-  wordsMastered: string[]; // 掌握的词汇 id
-  badges: string[]; // 徽章 id
-  bestAccuracy: number; // 最佳发音
+  scenesCompleted: string[];
+  stamps: string[];
+  spiritsCollected: string[];
+  wordsMastered: string[];
+  badges: string[];
   activeDays: number;
-  totalDialogs: number; // 完成对话轮数
+  totalDialogs: number;
+  practiceCount: number;
+  activityDates: string[];
 }
 
 export interface AppState {
@@ -102,15 +124,19 @@ export interface AppState {
   lang: LangId;
   name: string;
   passport: PassportState;
-  lastVisit: string; // ISO 日期
+  firstUseDate: string;
+  lastVisit: string;
   reducedMotion: boolean;
+  wordProgress: Record<string, WordProgress>;
+  lessonDrafts: Record<string, LessonDraft>;
+  reviewSessions: number;
 }
 
 export interface ShareCardData {
   langName: string;
   sceneTitle: string;
   sceneEmoji: string;
-  accuracy: number;
+  practiceCount: number;
   day: number;
   wordsCount: number;
   spiritsCount: number;

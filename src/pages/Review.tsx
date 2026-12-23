@@ -1,141 +1,124 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useStore } from '../store';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { SCENARIOS } from '../data/scenarios';
+import { useStore } from '../store';
 import type { Vocab } from '../types';
+import { buildReviewOptions, buildReviewQueue } from '../utils/review';
+import Modal from '../components/Modal';
 
-interface Props {
-  onClose: () => void;
+interface Props { onClose: () => void }
+
+function wordsForLang(lang: string, learnedIds: string[]): Vocab[] {
+  const learned = new Set(learnedIds);
+  const seen = new Set<string>();
+  return SCENARIOS
+    .filter((scene) => scene.langId === lang)
+    .flatMap((scene) => scene.words)
+    .filter((word) => {
+      if (!learned.has(word.id) || seen.has(word.id)) return false;
+      seen.add(word.id);
+      return true;
+    });
 }
 
-export default function ReviewModal({ onClose }: Props) {
-  const app = useStore((s) => s.app);
+export default function Review({ onClose }: Props) {
+  const app = useStore((state) => state.app);
+  const reviewWord = useStore((state) => state.reviewWord);
+  const completeReview = useStore((state) => state.completeReview);
+  const learnedWords = wordsForLang(app.lang, app.passport.wordsMastered);
+  const allWords = useMemo(() => {
+    const seen = new Set<string>();
+    return SCENARIOS
+      .filter((scene) => scene.langId === app.lang)
+      .flatMap((scene) => scene.words)
+      .filter((word) => seen.has(word.id) ? false : (seen.add(word.id), true));
+  }, [app.lang]);
+  const [queue, setQueue] = useState(() => buildReviewQueue(learnedWords, app.wordProgress));
   const [idx, setIdx] = useState(0);
-  const [correct, setCorrect] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
+  const [correctCount, setCorrectCount] = useState(0);
   const [done, setDone] = useState(false);
+  const timerRef = useRef<number | null>(null);
+  const current = queue[idx];
+  const options = useMemo(() => current ? buildReviewOptions(current, allWords) : [], [current, allWords]);
 
-  const pool = useMemo<Vocab[]>(() => {
-    // 从已完成场景或当前语言场景取词
-    const doneScenes = SCENARIOS.filter(
-      (s) => app.passport.scenesCompleted.includes(s.id) && s.langId === app.lang
+  useEffect(() => () => {
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+  }, []);
+
+  const retry = () => {
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    setQueue(buildReviewQueue(learnedWords, useStore.getState().app.wordProgress));
+    setIdx(0);
+    setPicked(null);
+    setCorrectCount(0);
+    setDone(false);
+  };
+
+  if (queue.length === 0) {
+    return (
+      <Modal title="先学一课，再来复习" onClose={onClose}>
+        <p className="text-sm leading-relaxed text-ink/70">复习只使用你已经学过的词汇，不会把陌生词当作已掌握内容。完成任意场景后，这里会自动生成复习题。</p>
+        <button type="button" onClick={onClose} className="mt-5 min-h-12 w-full rounded-2xl bg-primary py-3 font-bold text-white">去学习</button>
+      </Modal>
     );
-    const source = doneScenes.length > 0 ? doneScenes : SCENARIOS.filter((s) => s.langId === app.lang);
-    const all = source.flatMap((s) => s.words);
-    // 简单随机洗牌取 3 个
-    return [...all].sort(() => Math.random() - 0.5).slice(0, 3);
-  }, [app.lang, app.passport.scenesCompleted]);
-
-  const current = pool[idx];
-  const options = useMemo(() => {
-    if (!current) return [];
-    const others = pool.filter((w) => w.id !== current.id);
-    return [...others, current].sort(() => Math.random() - 0.5).slice(0, 3);
-  }, [current, pool]);
-
-  useEffect(() => {
-    if (!current) {
-      // 无词可复习
-      const t = setTimeout(onClose, 1500);
-      return () => clearTimeout(t);
-    }
-  }, [current, onClose]);
-
-  function choose(id: string) {
-    if (picked) return;
-    setPicked(id);
-    if (id === current.id) setCorrect((c) => c + 1);
-    setTimeout(() => {
-      setPicked(null);
-      if (idx + 1 >= 3) {
-        setDone(true);
-      } else {
-        setIdx((i) => i + 1);
-      }
-    }, 700);
   }
 
   if (done) {
-    const pass = correct >= 2;
     return (
-      <div className="fixed inset-0 z-[70] flex items-center justify-center bg-ink/50 p-6 backdrop-blur-sm">
-        <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-pop animate-pop">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary-soft text-4xl">
-            {pass ? '🎉' : '💪'}
-          </div>
-          <h3 className="mt-3 text-lg font-bold text-ink">
-            {pass ? '复习完成！记忆已加固' : '没关系，随时再回来'}
-          </h3>
-          <p className="mt-1 text-sm text-ink/55">
-            答对 {correct}/3 题 · {pass ? '奖励 1 枚精灵加速券 🎟️' : '回忆是最好的复习'}
-          </p>
-          <div className="mt-4 flex gap-3">
-            <button onClick={onClose} className="flex-1 rounded-2xl bg-ink/5 py-3 text-sm font-semibold text-ink/60 active:scale-95">
-              关闭
-            </button>
-            <button onClick={onClose} className="flex-1 rounded-2xl bg-primary py-3 text-sm font-bold text-white shadow-float active:scale-95">
-              {pass ? '继续学习' : '再试一次'}
-            </button>
-          </div>
+      <Modal title="本轮复习完成" onClose={onClose}>
+        <div className="py-5 text-center">
+          <p className="font-display text-5xl font-bold text-primary-dark">{correctCount}<span className="text-xl text-ink/60"> / {queue.length}</span></p>
+          <p className="mt-3 text-sm leading-relaxed text-ink/70">答对 {correctCount} 题。答对的词会延后复习，答错的词会在约 10 分钟后再次进入到期队列。</p>
         </div>
-      </div>
+        <div className="flex gap-3">
+          <button type="button" onClick={retry} className="min-h-12 flex-1 rounded-2xl bg-paper py-3 text-sm font-semibold text-ink">再练一轮</button>
+          <button type="button" onClick={onClose} className="min-h-12 flex-1 rounded-2xl bg-primary py-3 text-sm font-semibold text-white">完成</button>
+        </div>
+      </Modal>
     );
   }
 
-  if (!current) {
-    return (
-      <div className="fixed inset-0 z-[70] flex items-center justify-center bg-ink/50 p-6 backdrop-blur-sm">
-        <div className="w-full max-w-xs rounded-3xl bg-white p-6 text-center shadow-pop">
-          <p className="text-sm text-ink/60">正在准备复习题…</p>
-        </div>
-      </div>
-    );
-  }
+  const choose = (word: Vocab) => {
+    if (picked || !current) return;
+    setPicked(word.id);
+    const correct = word.id === current.id;
+    reviewWord(current.id, correct);
+    if (correct) setCorrectCount((value) => value + 1);
+    timerRef.current = window.setTimeout(() => {
+      if (idx + 1 >= queue.length) {
+        completeReview();
+        setDone(true);
+      } else {
+        setIdx((value) => value + 1);
+        setPicked(null);
+      }
+    }, 700);
+  };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-ink/50 backdrop-blur-sm sm:items-center" onClick={onClose}>
-      <div className="w-full max-w-md rounded-t-3xl bg-white p-6 shadow-pop animate-slide-up sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-bold text-ink">⚡ 快速复习</h3>
-          <span className="rounded-full bg-paper px-3 py-1 text-xs font-semibold text-ink/50">{idx + 1}/3</span>
-        </div>
-
-        {/* 进度条 */}
-        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-paper">
-          <div className="h-full rounded-full bg-skyblue transition-all duration-500" style={{ width: `${((idx + 1) / 3) * 100}%` }} />
-        </div>
-
-        <div className="mt-6 text-center">
-          <span className="text-4xl">{current.emoji}</span>
-          <p className="mt-2 text-lg font-bold text-ink">{current.zh} 用 {app.lang === 'ja' ? '日语' : app.lang === 'ko' ? '韩语' : '英语'}怎么说？</p>
-        </div>
-
-        <div className="mt-5 space-y-2.5">
-          {options.map((o) => {
-            const isPicked = picked === o.id;
-            const isRight = o.id === current.id;
-            return (
-              <button
-                key={o.id}
-                onClick={() => choose(o.id)}
-                className={`flex w-full items-center justify-between rounded-2xl border-2 px-4 py-3.5 text-left transition-all active:scale-[0.98] ${
-                  picked === null
-                    ? 'border-line bg-white'
-                    : isRight
-                      ? 'border-green-500 bg-green-50'
-                      : isPicked
-                        ? 'border-coral bg-coral-soft'
-                        : 'border-line bg-white opacity-50'
-                }`}
-              >
-                <span className="text-[15px] font-semibold text-ink">{o.target}</span>
-                <span className="text-xs text-ink/45">{o.romaji}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <p className="mt-4 text-center text-[11px] text-ink/40">答对 2 题即可继续，错了也没关系</p>
+    <Modal title={`快速复习 ${idx + 1} / ${queue.length}`} onClose={onClose}>
+      <div className="mb-4 h-2 overflow-hidden rounded-full bg-line">
+        <div className="h-full bg-primary transition-all" style={{ width: `${((idx + 1) / queue.length) * 100}%` }} />
       </div>
-    </div>
+      <p className="text-center text-xs text-ink/60">选择对应的中文含义</p>
+      <p lang={app.lang} className="my-5 text-center font-display text-3xl font-bold text-ink">{current.target}</p>
+      <div className="space-y-2.5">
+        {options.map((word) => {
+          const isCorrect = word.id === current.id;
+          const isPicked = picked === word.id;
+          let style = 'bg-paper text-ink';
+          if (picked && isCorrect) style = 'bg-green-100 text-green-800 ring-2 ring-green-500';
+          else if (isPicked) style = 'bg-red-100 text-red-800 ring-2 ring-red-400';
+          return (
+            <button key={word.id} type="button" onClick={() => choose(word)} disabled={Boolean(picked)} className={`min-h-14 w-full rounded-2xl px-4 py-3 text-left text-sm font-semibold transition-colors ${style}`}>
+              {word.zh}
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-4 min-h-5 text-center text-sm font-medium" aria-live="polite">
+        {picked && (picked === current.id ? '答对了，已安排下次复习' : `正确答案：${current.zh}，稍后会优先复习`)}
+      </p>
+    </Modal>
   );
 }

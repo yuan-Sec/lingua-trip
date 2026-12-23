@@ -1,67 +1,97 @@
+---
+AIGC:
+  ContentProducer: '001191110102MAD55U9H0F10002'
+  ContentPropagator: '001191110102MAD55U9H0F10002'
+  Label: '1'
+  ProduceID: '13dc19c4-9295-486a-8aa5-3e6eb7db1c39'
+  PropagateID: '13dc19c4-9295-486a-8aa5-3e6eb7db1c39'
+  ReservedCode1: '144f918b-66a8-458b-baec-8b7c539a88c2'
+  ReservedCode2: '144f918b-66a8-458b-baec-8b7c539a88c2'
+---
 
+# LinguaTrip · 语旅
 
-# LinguaTrip · 语旅 🌍
+> 不是背单词，是体验世界 —— 零基础旅行场景学习 App
 
-> 不是背单词，是体验世界 —— 零基础多语言场景学习 App
+支持日语、韩语、英语 3 种语言，东京、首尔、伦敦 3 座城市，9 个旅行场景。课程进度、词汇复习和成就保存在本机，无需注册。
 
-一款以「旅行护照」为主题的零基础多语言学习 App。不需要背单词表、不需要考试，30 秒完成你的第一段真实外语对话。
-
-支持 **日语 / 韩语 / 英语** 3 种语言，东京、首尔、伦敦 3 座城市，9 个真实旅行场景。
-
-## ✨ 核心功能（P0 全部完成）
+## 核心功能
 
 | 功能 | 说明 |
 | --- | --- |
-| 🏪 场景卡片式学习 | 便利店买水、电车问路、居酒屋点餐、炸鸡店下单、机场入境… 9 个真实场景对话树 |
-| 🎙️ AI 场景语伴 | 与 AI 店员/向导对话，选意图 → 跟读 → 发音评分（模拟评分 + TTS 示范） |
-| 🎨 文化精灵图鉴 | 34 个字符精灵（假名/谚文/字母），带文化冷知识，场景完成解锁 |
-| 📖 30 天能力护照 | 每完成一个场景盖一枚邮戳，徽章系统（7 枚），旅行进度可视化 |
-| 📤 成果分享卡 | 复古明信片风格，一键保存 PNG 分享 |
+| 场景对话 | 9 个分支对话场景，选择回应后进入对应表达 |
+| 跟读练习 | 设备 TTS 示范 + 用户自行跟读确认；不录音、不自动评分 |
+| 课程续学 | 退出后保留当前场景进度，可从上次位置继续 |
+| 间隔复习 | 只复习已学词汇；答对延后、答错约 10 分钟后再次到期 |
+| 文化精灵 | 34 个字符精灵，完成关联课程后解锁，描红或输入字符收集 |
+| 能力护照 | 邮戳、徽章、已学词汇、跟读句数和复习轮数 |
+| 成果分享 | 生成真实 PNG 成果卡；网页下载，Android 调用系统分享 |
+| 设置与隐私 | 昵称、减少动态效果、导出 JSON、清除本机数据、应用内隐私政策 |
+| 离线优先 | Web 端 Service Worker 缓存应用壳；Android 资源随包离线可用 |
 
-## 🖥️ 技术栈
+## 技术栈
 
-- **前端**：React 19 + TypeScript + Vite 8 + Tailwind CSS 3 + Zustand（localStorage 持久化）
-- **语音**：Web Speech API（speechSynthesis）示范发音 + 模拟评分
-- **打包**：Capacitor 7 → Android APK（minSdk 23 / targetSdk 35）
+- React 19 + TypeScript + Vite 8 + Tailwind CSS 3 + Zustand
+- Capacitor 7 Android，minSdk 23，targetSdk / compileSdk 36
+- Web Speech API 语音示范；无麦克风权限、无自动发音评分
+- Vitest 单元测试；oxlint；Android Lint；GitHub Actions 发布检查
 
-## 📦 快速开始
+## 快速开始
 
 ```bash
 npm install
-npm run dev        # 开发预览（浏览器）
-npm run build      # 生产构建 → dist/
+npm run dev
 ```
 
-### Android APK
+发布前检查：
 
 ```bash
-npm run build
-npx cap sync android
+npm run release:check
+```
+
+该命令依次执行 lint、单元测试和生产构建。
+
+## Android 构建
+
+需要 JDK 17+（推荐 21）、Android SDK Platform 36 与 Build Tools 36。
+
+```bash
+npm run android:sync
 cd android
-# 需要 JDK 17+ 与 Android SDK（platform 35）
-./gradlew assembleRelease
-# 产物：android/app/build/outputs/apk/release/app-release.apk
+# Windows
+gradlew.bat assembleDebug bundleRelease lintRelease
+# macOS / Linux
+./gradlew assembleDebug bundleRelease lintRelease
 ```
 
-## 🗂️ 项目结构
+产物：
 
-```
-src/
-├── data/          # 语言/城市/精灵/9 个场景对话树（纯数据）
-├── pages/          # Onboarding / Home / Dialogue / Spirits / Passport / Review / ShareCard
-├── components/     # Confetti / WaveBars / ScoreModal / ProgressRing / BottomNav
-├── store.ts        # Zustand 状态 + 徽章规则
-└── utils/          # TTS 与分享卡工具
-```
+- 调试 APK：`android/app/build/outputs/apk/debug/app-debug.apk`
+- 发布 AAB：`android/app/build/outputs/bundle/release/app-release.aab`
 
-## 📜 设计原则
+### 正式签名
 
-- **零失败**：跟读低于 60 分显示「再试一次」，永不打击
-- **首课 ≤8 词汇**：第一课只学 5 个词，保证即时正反馈
-- **旅行护照主题**：暖橙 `#FF8C42` + 天蓝 `#4A90E2`，全中文界面
-- **进度本地保存**：数据只存在本地，无需注册登录
+仓库不保存正式签名密码。复制 `android/keystore.properties.example` 为 `android/keystore.properties`，填写本机密钥路径与密码后再构建发布包。该文件已被 `.gitignore` 忽略。
 
-## 📄 License
+曾提交到仓库或公开过的密钥不应继续用于正式发布；请生成并妥善保管新的专用上传密钥。
+
+## 上架前仍需人工完成
+
+1. 使用正式密钥签名 AAB，并在真机完成安装、语音、分享、返回键和离线回归。
+2. 将 `public/privacy.html` 部署到可公开访问的 HTTPS 地址，并填入 Play Console 商品详情。
+3. 完成 Play Console 的数据安全、内容分级、目标受众、广告声明和商品详情。
+4. 准备商店图标、feature graphic、手机截图等商店素材。
+5. 按开发者账号类型完成内部测试/封闭测试要求后再申请正式发布。
+
+## 设计原则
+
+- 真实反馈：不展示随机或模拟发音分数。
+- 低压力学习：每课约 5–6 分钟，首课 5 个词汇。
+- 本地优先：无账号、无广告、无第三方统计 SDK。
+- 明确授权：成果卡和学习记录只在用户主动操作时保存或分享。
+
+## License
 
 MIT
 
+> AI生成

@@ -82,3 +82,27 @@ body {
 
 /* 墨迹混合 */
 .ink-mix { mix-blend-mode: multiply; }
+
+/* Android 刘海屏与手势导航安全区 */
+.safe-top { padding-top: max(1rem, env(safe-area-inset-top)); }
+.safe-bottom { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+
+button, a, input, canvas { touch-action: manipulation; }
+canvas { touch-action: none; }
+:focus-visible { outline: 3px solid #2B6FB1; outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
+}

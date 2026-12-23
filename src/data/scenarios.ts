@@ -336,7 +336,7 @@ export const SCENARIOS: Scenario[] = [
         zh: '4500韩元。打包吗？',
         choices: [
           { label: '打包带走', emoji: '🥡', next: 4 },
-          { label: '店里喝', emoji: '🪑', next: 4 },
+          { label: '店里喝', emoji: '🪑', next: 6 },
         ],
       },
       {
@@ -345,6 +345,14 @@ export const SCENARIOS: Scenario[] = [
         target: '테이크아웃 주세요.',
         romaji: 'teikeiaut juseyo.',
         zh: '打包带走。',
+        next: 5,
+      },
+      {
+        id: 6,
+        speaker: 'user',
+        target: '여기서 마실게요.',
+        romaji: 'yeogiseo masilgeyo.',
+        zh: '我在这里喝。',
         next: 5,
       },
       {
@@ -496,7 +504,7 @@ export const SCENARIOS: Scenario[] = [
         zh: '要给卡充值吗？',
         choices: [
           { label: '充 1 万', emoji: '➕', next: 4 },
-          { label: '充 2 万', emoji: '💰', next: 4 },
+          { label: '充 2 万', emoji: '💰', next: 6 },
         ],
       },
       {
@@ -504,6 +512,14 @@ export const SCENARIOS: Scenario[] = [
         speaker: 'user',
         target: '일만 원 충전해 주세요.',
         zh: '请充一万韩元。',
+        next: 5,
+      },
+      {
+        id: 6,
+        speaker: 'user',
+        target: '이만 원 충전해 주세요.',
+        romaji: 'iman won chungjeonhae juseyo.',
+        zh: '请充两万韩元。',
         next: 5,
       },
       {
@@ -567,7 +583,7 @@ export const SCENARIOS: Scenario[] = [
         zh: '你来访的目的是？',
         choices: [
           { label: '来度假', emoji: '🏖️', next: 3 },
-          { label: '出差', emoji: '💼', next: 3 },
+          { label: '出差', emoji: '💼', next: 7 },
         ],
       },
       {
@@ -575,6 +591,13 @@ export const SCENARIOS: Scenario[] = [
         speaker: 'user',
         target: 'I am here for a holiday.',
         zh: '我来度假的。',
+        next: 4,
+      },
+      {
+        id: 7,
+        speaker: 'user',
+        target: 'I am here for business.',
+        zh: '我来出差的。',
         next: 4,
       },
       {
@@ -659,7 +682,7 @@ export const SCENARIOS: Scenario[] = [
         zh: '配茶还是咖啡？',
         choices: [
           { label: '红茶', emoji: '🫖', next: 4 },
-          { label: '咖啡', emoji: '☕', next: 4 },
+          { label: '咖啡', emoji: '☕', next: 6 },
         ],
       },
       {
@@ -667,6 +690,13 @@ export const SCENARIOS: Scenario[] = [
         speaker: 'user',
         target: 'Tea, please.',
         zh: '请给我茶。',
+        next: 5,
+      },
+      {
+        id: 6,
+        speaker: 'user',
+        target: 'Coffee, please.',
+        zh: '请给我咖啡。',
         next: 5,
       },
       {
